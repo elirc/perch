@@ -11,6 +11,38 @@ model Organization {
   id   String @id @default(cuid())
   name String
   jobs Job[]
+  memberships Membership[]
+  sessions Session[]
+}
+
+model User {
+  id          String @id @default(cuid())
+  email       String @unique
+  name        String
+  memberships Membership[]
+  sessions    Session[]
+}
+
+model Membership {
+  userId         String
+  organizationId String
+  role           String
+  user           User @relation(fields: [userId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@id([userId, organizationId])
+}
+
+model Session {
+  id             String @id @default(cuid())
+  tokenHash      String @unique
+  userId         String
+  organizationId String
+  expiresAt      DateTime
+  user           User @relation(fields: [userId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([userId, expiresAt])
 }
 
 model Job {

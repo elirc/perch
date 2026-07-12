@@ -61,3 +61,5 @@ export class PrismaJobRepository implements JobRepository {
   }
   async list(organizationId: string) { return Promise.all((await this.prisma.job.findMany({ where: { organizationId }, orderBy: { createdAt: "desc" } })).map(toDomain)); }
 }
+
+export { InMemoryAuthRepository, type AuthRepository, type MembershipRecord, type SessionRecord, type UserRecord } from "./auth.js";

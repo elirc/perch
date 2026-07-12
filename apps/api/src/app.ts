@@ -1,7 +1,9 @@
-import type { JobRepository } from "@perch/db";
+import type { AuthRepository, JobRepository } from "@perch/db";
+import { can, type Capability, type SessionPrincipal } from "@perch/shared";
 import Fastify from "fastify";
 import { z } from "zod";
 import { JobService } from "./jobs.js";
+import { SessionService } from "./sessions.js";
 
 const jobBody = z.object({
   title: z.string().trim().min(1).max(160),
@@ -10,14 +12,33 @@ const jobBody = z.object({
   description: z.string().trim().min(1).max(20_000),
 });
 const jobPatch = jobBody.partial().extend({ status: z.enum(["draft", "open", "closed"]).optional() });
+const signInBody = z.object({ email: z.string().email(), organizationId: z.string().min(1) });
 
-export function buildApi(repository: JobRepository, dependencies: { id: () => string; now: () => string }) {
+export function buildApi(repository: JobRepository, auth: AuthRepository, dependencies: { id: () => string; token: () => string; now: () => string }) {
   const app = Fastify({ logger: false });
   const service = new JobService(repository, dependencies.id, dependencies.now);
+  const sessions = new SessionService(auth, dependencies.id, dependencies.token, dependencies.now);
+
+  async function authorize(header: string | undefined, organizationId: string, capability: Capability): Promise<SessionPrincipal | undefined> {
+    const token = header?.startsWith("Bearer ") ? header.slice(7) : undefined;
+    if (!token) return undefined;
+    const principal = await auth.principalForToken(token, dependencies.now());
+    return principal?.organizationId === organizationId && can(principal, capability) ? principal : undefined;
+  }
 
   app.get("/health", async () => ({ status: "ok" }));
-  app.get<{ Params: { organizationId: string } }>("/organizations/:organizationId/jobs", (request) => service.list(request.params.organizationId));
+  app.post("/sessions", async (request, reply) => {
+    const parsed = signInBody.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Invalid sign-in" });
+    const session = await sessions.signIn(parsed.data.email, parsed.data.organizationId);
+    return session ?? reply.code(401).send({ error: "Invalid credentials or organization" });
+  });
+  app.get<{ Params: { organizationId: string } }>("/organizations/:organizationId/jobs", async (request, reply) => {
+    if (!(await authorize(request.headers.authorization, request.params.organizationId, "job:read"))) return reply.code(403).send({ error: "Forbidden" });
+    return service.list(request.params.organizationId);
+  });
   app.post<{ Params: { organizationId: string } }>("/organizations/:organizationId/jobs", async (request, reply) => {
+    if (!(await authorize(request.headers.authorization, request.params.organizationId, "job:manage"))) return reply.code(403).send({ error: "Forbidden" });
     const parsed = jobBody.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "Invalid job", issues: parsed.error.flatten().fieldErrors });
     // LEARN: Organization identity comes from the trusted route/session context,
@@ -25,6 +46,7 @@ export function buildApi(repository: JobRepository, dependencies: { id: () => st
     return reply.code(201).send(await service.create({ ...parsed.data, organizationId: request.params.organizationId }));
   });
   app.patch<{ Params: { organizationId: string; jobId: string } }>("/organizations/:organizationId/jobs/:jobId", async (request, reply) => {
+    if (!(await authorize(request.headers.authorization, request.params.organizationId, "job:manage"))) return reply.code(403).send({ error: "Forbidden" });
     const parsed = jobPatch.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "Invalid job", issues: parsed.error.flatten().fieldErrors });
     const data = parsed.data;

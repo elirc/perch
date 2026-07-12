@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { signIn, type WebSession } from "./auth";
 import { createJob, jobStatusAction, listJobs, setJobStatus } from "./jobs";
 
-export function App() {
+function JobWorkspace({ session }: { session: WebSession }) {
   const queryClient = useQueryClient();
-  const jobs = useQuery({ queryKey: ["jobs", "demo"], queryFn: listJobs });
+  const jobs = useQuery({ queryKey: ["jobs", "demo"], queryFn: () => listJobs(session.token) });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["jobs", "demo"] });
-  const create = useMutation({ mutationFn: createJob, onSuccess: refresh });
-  const transition = useMutation({ mutationFn: ({ id, status }: { id: string; status: "open" | "closed" }) => setJobStatus(id, status), onSuccess: refresh });
+  const create = useMutation({ mutationFn: (input: Parameters<typeof createJob>[0]) => createJob(input, session.token), onSuccess: refresh });
+  const transition = useMutation({ mutationFn: ({ id, status }: { id: string; status: "open" | "closed" }) => setJobStatus(id, status, session.token), onSuccess: refresh });
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -16,7 +17,8 @@ export function App() {
     event.currentTarget.reset();
   };
 
-  return <main>
+  return <>
+    <p>Signed in as <strong>{session.user.name}</strong> · {session.user.role}</p>
     <h1>Jobs</h1>
     <form onSubmit={submit}>
       <label>Title<input name="title" required /></label>
@@ -31,5 +33,22 @@ export function App() {
       <h2>{job.title}</h2><p>{job.department} · {job.location} · {job.status}</p>
       <button onClick={() => transition.mutate({ id: job.id, status: job.status === "open" ? "closed" : "open" })}>{jobStatusAction(job.status)}</button>
     </li>)}</ul>
-  </main>;
+  </>;
+}
+
+export function App() {
+  const [session, setSession] = useState<WebSession>();
+  const [error, setError] = useState<string>();
+  if (session) return <main><JobWorkspace session={session} /></main>;
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setError(undefined);
+    const form = new FormData(event.currentTarget);
+    try { setSession(await signIn(String(form.get("email")), String(form.get("organizationId")))); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Sign-in failed"); }
+  };
+  return <main><h1>Sign in to Perch</h1><form onSubmit={(event) => void submit(event)}>
+    <label>Email<input defaultValue="recruiter@perch.test" name="email" type="email" required /></label>
+    <label>Organization<input defaultValue="demo" name="organizationId" required /></label>
+    <button type="submit">Sign in</button>
+  </form>{error ? <p role="alert">{error}</p> : null}</main>;
 }
