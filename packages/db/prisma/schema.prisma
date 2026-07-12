@@ -13,6 +13,9 @@ model Organization {
   jobs Job[]
   memberships Membership[]
   sessions Session[]
+  candidates Candidate[]
+  applications Application[]
+  tags Tag[]
 }
 
 model User {
@@ -56,6 +59,66 @@ model Job {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   organization   Organization @relation(fields: [organizationId], references: [id])
+  stages         PipelineStage[]
+  applications   Application[]
 
   @@index([organizationId, status, createdAt])
+}
+
+model Candidate {
+  id             String @id
+  organizationId String
+  name           String
+  email          String
+  phone          String?
+  resumeText     String
+  source         String
+  createdAt      DateTime @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  applications   Application[]
+  tags           CandidateTag[]
+  @@index([organizationId, createdAt])
+}
+
+model Tag {
+  id             String @id @default(cuid())
+  organizationId String
+  name           String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  candidates     CandidateTag[]
+  @@unique([organizationId, name])
+}
+
+model CandidateTag {
+  candidateId String
+  tagId       String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  tag         Tag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  @@id([candidateId, tagId])
+}
+
+model PipelineStage {
+  id           String @id
+  jobId        String
+  name         String
+  position     Float
+  terminal     Boolean @default(false)
+  job          Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  applications Application[]
+  @@unique([jobId, position])
+}
+
+model Application {
+  id             String @id
+  organizationId String
+  candidateId    String
+  jobId          String
+  currentStageId String
+  createdAt      DateTime @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  candidate      Candidate @relation(fields: [candidateId], references: [id])
+  job            Job @relation(fields: [jobId], references: [id])
+  currentStage   PipelineStage @relation(fields: [currentStageId], references: [id])
+  @@unique([candidateId, jobId])
+  @@index([organizationId, jobId, currentStageId])
 }
