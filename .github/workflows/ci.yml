@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Governance-only bootstrap
+        if: ${{ hashFiles('pnpm-lock.yaml') == '' }}
+        run: echo 'Product gate activates with the Sprint 01 lockfile.'
+      - uses: pnpm/action-setup@v4
+        if: ${{ hashFiles('pnpm-lock.yaml') != '' }}
+        with:
+          version: 9.12.3
+      - uses: actions/setup-node@v4
+        if: ${{ hashFiles('pnpm-lock.yaml') != '' }}
+        with:
+          node-version: 20
+          cache: pnpm
+      - if: ${{ hashFiles('pnpm-lock.yaml') != '' }}
+        run: pnpm install --frozen-lockfile
+      - if: ${{ hashFiles('pnpm-lock.yaml') != '' }}
+        run: pnpm turbo run lint typecheck test build

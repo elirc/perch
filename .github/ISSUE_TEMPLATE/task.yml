@@ -1,0 +1,17 @@
+name: Sprint task
+description: Child implementation or teaching artifact
+title: "[Task] "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification
+    validations:
+      required: true

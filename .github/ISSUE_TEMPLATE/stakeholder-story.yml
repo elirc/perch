@@ -1,0 +1,25 @@
+name: Stakeholder story
+description: Persona-voiced sprint outcome
+title: "[Story] "
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: persona
+    attributes:
+      label: Persona
+      options: [Recruiter, Hiring manager, Interviewer, Candidate, Administrator]
+    validations:
+      required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: Story
+      description: As a persona, I need outcome, so that value.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+    validations:
+      required: true
