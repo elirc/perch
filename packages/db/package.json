@@ -1,0 +1,27 @@
+{
+  "name": "@perch/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@perch/shared": "workspace:*",
+    "@prisma/client": "6.16.1"
+  },
+  "devDependencies": {
+    "prisma": "6.16.1",
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}
