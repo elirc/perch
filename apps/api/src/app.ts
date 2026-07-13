@@ -1,5 +1,5 @@
 import { InMemoryCollaborationRepository, type AuthRepository, type CollaborationRepository, type InterviewRepository, type JobRepository, type RecruitingRepository } from "@perch/db";
-import { can, createComment, defaultPipeline, mentionNotifications, type Capability, type MentionIdentity, type SessionPrincipal } from "@perch/shared";
+import { can, createComment, defaultPipeline, mentionNotifications, normalizeCandidateQuery, searchCandidates, type Capability, type MentionIdentity, type SavedView, type SessionPrincipal } from "@perch/shared";
 import Fastify from "fastify";
 import { z } from "zod";
 import { JobService } from "./jobs.js";
@@ -25,6 +25,7 @@ const interviewBody = z.object({ stageId: z.string().min(1), scheduledAt: z.stri
 const scorecardBody = z.object({ overallRating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]), recommendation: z.enum(["strong_no", "no", "yes", "strong_yes"]), feedback: z.string().trim().min(1).max(10_000) });
 const commentBody = z.object({ body: z.string().trim().min(1).max(10_000), directory: z.array(z.object({ userId: z.string().min(1), handle: z.string().min(1) })).default([]) });
 const readBody = z.object({ ids: z.array(z.string().min(1)).max(100) });
+const savedViewBody = z.object({ name: z.string().trim().min(1).max(100), text: z.string().optional(), source: z.string().optional(), tags: z.array(z.string()).optional(), limit: z.number().int().optional() });
 
 export function buildApi(repository: JobRepository, recruitingRepository: RecruitingRepository, interviewRepository: InterviewRepository, auth: AuthRepository, dependencies: { id: () => string; token: () => string; now: () => string }, collaborationRepository: CollaborationRepository = new InMemoryCollaborationRepository()) {
   const app = Fastify({ logger: false });
@@ -33,6 +34,7 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
   const recruiting = new RecruitingService(recruitingRepository, dependencies.id, dependencies.now);
   const careers = new CareersService(repository, recruitingRepository, dependencies.id, dependencies.now);
   const interviews = new InterviewService(interviewRepository, dependencies.id, dependencies.now);
+  const savedViews = new Map<string, SavedView>();
 
   async function authorize(header: string | undefined, organizationId: string, capability: Capability): Promise<SessionPrincipal | undefined> {
     const token = header?.startsWith("Bearer ") ? header.slice(7) : undefined;
@@ -88,9 +90,10 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
     const updated = await service.update(request.params.organizationId, request.params.jobId, changes);
     return updated ?? reply.code(404).send({ error: "Job not found" });
   });
-  app.get<{ Params: { organizationId: string } }>("/organizations/:organizationId/candidates", async (request, reply) => {
+  app.get<{ Params: { organizationId: string }; Querystring: { text?: string; source?: string; tags?: string; offset?: string; limit?: string } }>("/organizations/:organizationId/candidates", async (request, reply) => {
     if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
-    return recruiting.listCandidates(request.params.organizationId);
+    const query = normalizeCandidateQuery({ ...(request.query.text ? { text: request.query.text } : {}), ...(request.query.source ? { source: request.query.source } : {}), ...(request.query.tags ? { tags: request.query.tags.split(",").filter(Boolean) } : {}), offset: Number(request.query.offset ?? 0), limit: Number(request.query.limit ?? 25) });
+    return searchCandidates(await recruiting.listCandidates(request.params.organizationId), query);
   });
   app.get<{ Params: { organizationId: string; candidateId: string } }>("/organizations/:organizationId/candidates/:candidateId", async (request, reply) => {
     if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
@@ -162,5 +165,7 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
   });
   app.get<{ Params: { organizationId: string } }>("/organizations/:organizationId/notifications", async (request, reply) => { const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" }); return collaborationRepository.notifications(request.params.organizationId, principal.userId); });
   app.patch<{ Params: { organizationId: string } }>("/organizations/:organizationId/notifications/read", async (request, reply) => { const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" }); const parsed = readBody.safeParse(request.body); if (!parsed.success) return reply.code(400).send({ error: "Invalid notification page" }); return { updated: await collaborationRepository.markRead(request.params.organizationId, principal.userId, parsed.data.ids, dependencies.now()) }; });
+  app.get<{ Params: { organizationId: string } }>("/organizations/:organizationId/saved-views", async (request, reply) => { const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" }); return [...savedViews.values()].filter((view) => view.organizationId === request.params.organizationId && view.ownerId === principal.userId); });
+  app.post<{ Params: { organizationId: string } }>("/organizations/:organizationId/saved-views", async (request, reply) => { const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" }); const parsed = savedViewBody.safeParse(request.body); if (!parsed.success) return reply.code(400).send({ error: "Invalid saved view" }); const data = parsed.data; const view: SavedView = { id: dependencies.id(), organizationId: request.params.organizationId, ownerId: principal.userId, name: data.name, query: normalizeCandidateQuery({ ...(data.text ? { text: data.text } : {}), ...(data.source ? { source: data.source } : {}), ...(data.tags ? { tags: data.tags } : {}), ...(data.limit ? { limit: data.limit } : {}) }) }; savedViews.set(view.id, view); return reply.code(201).send(view); });
   return app;
 }
