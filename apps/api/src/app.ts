@@ -5,6 +5,7 @@ import { z } from "zod";
 import { JobService } from "./jobs.js";
 import { SessionService } from "./sessions.js";
 import { RecruitingService } from "./recruiting.js";
+import { CareersService } from "./careers.js";
 
 const jobBody = z.object({
   title: z.string().trim().min(1).max(160),
@@ -18,12 +19,14 @@ const candidateBody = z.object({ name: z.string().trim().min(1), email: z.string
 const applicationBody = z.object({ candidateId: z.string().min(1) });
 const moveBody = z.object({ destinationStageId: z.string().min(1), reason: z.string().max(1000).default("") });
 const reorderBody = z.object({ movingStageId: z.string().min(1), beforeStageId: z.string().optional() });
+const publicApplicationBody = z.object({ name: z.string().trim().min(1).max(160), email: z.string().email(), phone: z.string().max(50).optional(), resumeText: z.string().max(100_000).default(""), source: z.string().max(100).default("careers") });
 
 export function buildApi(repository: JobRepository, recruitingRepository: RecruitingRepository, auth: AuthRepository, dependencies: { id: () => string; token: () => string; now: () => string }) {
   const app = Fastify({ logger: false });
   const service = new JobService(repository, dependencies.id, dependencies.now);
   const sessions = new SessionService(auth, dependencies.id, dependencies.token, dependencies.now);
   const recruiting = new RecruitingService(recruitingRepository, dependencies.id, dependencies.now);
+  const careers = new CareersService(repository, recruitingRepository, dependencies.id, dependencies.now);
 
   async function authorize(header: string | undefined, organizationId: string, capability: Capability): Promise<SessionPrincipal | undefined> {
     const token = header?.startsWith("Bearer ") ? header.slice(7) : undefined;
@@ -33,6 +36,14 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
   }
 
   app.get("/health", async () => ({ status: "ok" }));
+  app.get<{ Params: { organizationId: string } }>("/careers/:organizationId/jobs", (request) => careers.list(request.params.organizationId));
+  app.post<{ Params: { organizationId: string; jobId: string } }>("/careers/:organizationId/jobs/:jobId/applications", async (request, reply) => {
+    const parsed = publicApplicationBody.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Invalid application", issues: parsed.error.flatten().fieldErrors });
+    const data = parsed.data;
+    const result = await careers.apply(request.params.organizationId, request.params.jobId, { name: data.name, email: data.email, ...(data.phone !== undefined ? { phone: data.phone } : {}), resumeText: data.resumeText, source: data.source });
+    return result ? reply.code(201).send(result) : reply.code(404).send({ error: "Open job not found" });
+  });
   app.post("/sessions", async (request, reply) => {
     const parsed = signInBody.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "Invalid sign-in" });
