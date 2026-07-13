@@ -1,5 +1,5 @@
 import { InMemoryCollaborationRepository, InMemoryOfferRepository, type AuthRepository, type CollaborationRepository, type InterviewRepository, type JobRepository, type OfferRepository, type RecruitingRepository } from "@perch/db";
-import { can, createComment, decideOffer, defaultPipeline, draftOffer, exportCandidateCsv, mentionNotifications, normalizeCandidateQuery, parseCandidateCsv, searchCandidates, submitOffer, transitionOffer, validateBulkCommand, type BulkItemResult, type Capability, type MentionIdentity, type SavedView, type SessionPrincipal } from "@perch/shared";
+import { can, canReadApplicationObject, canReadCandidateObject, createComment, decideOffer, defaultPipeline, draftOffer, exportCandidateCsv, mentionNotifications, normalizeCandidateQuery, parseCandidateCsv, searchCandidates, submitOffer, transitionOffer, validateBulkCommand, type BulkItemResult, type Capability, type Interview, type MentionIdentity, type SavedView, type SessionPrincipal } from "@perch/shared";
 import Fastify from "fastify";
 import { z } from "zod";
 import { JobService } from "./jobs.js";
@@ -47,6 +47,9 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
     const principal = await auth.principalForToken(token, dependencies.now());
     return principal?.organizationId === organizationId && can(principal, capability) ? principal : undefined;
   }
+  async function allInterviews(organizationId: string) { const applications = await recruitingRepository.listApplications(organizationId); const groups = await Promise.all(applications.map((row) => interviewRepository.interviewsForApplication(organizationId, row.id))); return groups.flat() as readonly Interview[]; }
+  async function candidateVisible(principal: SessionPrincipal, candidateId: string) { return canReadCandidateObject(principal, candidateId, await recruitingRepository.listApplications(principal.organizationId), await allInterviews(principal.organizationId)); }
+  async function applicationVisible(principal: SessionPrincipal, applicationId: string) { return canReadApplicationObject(principal, applicationId, await interviewRepository.interviewsForApplication(principal.organizationId, applicationId)); }
 
   app.get("/health", async () => ({ status: "ok" }));
   app.get<{ Params: { organizationId: string } }>("/careers/:organizationId/jobs", (request) => careers.list(request.params.organizationId));
@@ -101,7 +104,8 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
     return searchCandidates(await recruiting.listCandidates(request.params.organizationId), query);
   });
   app.get<{ Params: { organizationId: string; candidateId: string } }>("/organizations/:organizationId/candidates/:candidateId", async (request, reply) => {
-    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
+    const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" });
+    if (!(await candidateVisible(principal, request.params.candidateId))) return reply.code(404).send({ error: "Candidate not found" });
     return (await recruitingRepository.findCandidate(request.params.organizationId, request.params.candidateId)) ?? reply.code(404).send({ error: "Candidate not found" });
   });
   app.post<{ Params: { organizationId: string } }>("/organizations/:organizationId/candidates", async (request, reply) => {
