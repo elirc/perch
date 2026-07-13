@@ -45,7 +45,7 @@ The seed command verifies deterministic in-memory demo data. The Prisma schema d
 
 ## Study it
 
-Start with [LEARNER-GUIDE.md](LEARNER-GUIDE.md), then traverse milestones and PRs in order. Each sprint has stakeholder issues, ordered commits, inline teaching comments, an author/reviewer exchange, a design debate, tests, an ADR, and a concept note.
+Start with [LEARNER-GUIDE.md](LEARNER-GUIDE.md), then traverse milestones and PRs in order. Each sprint has stakeholder issues, ordered commits, inline teaching comments, an author/reviewer exchange, a design debate, tests, an ADR, and a concept note. Use [TESTING.md](TESTING.md) as a practical guide to the repository's testing strategy and to writing your next high-value test.
 
 | Phase | Pull requests | Outcome |
 | --- | --- | --- |
