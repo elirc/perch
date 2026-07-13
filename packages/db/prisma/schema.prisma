@@ -16,6 +16,19 @@ model Organization {
   candidates Candidate[]
   applications Application[]
   tags Tag[]
+  outboundMessages OutboundMessage[]
+}
+
+model OutboundMessage {
+  id             String @id
+  organizationId String
+  kind           String
+  recipient      String
+  applicationId  String
+  payload        Json
+  createdAt      DateTime @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  @@index([organizationId, createdAt])
 }
 
 model User {
