@@ -5,6 +5,7 @@ export interface RecruitingRepository {
   findCandidate(organizationId: string, candidateId: string): Promise<Candidate | undefined>;
   listCandidates(organizationId: string): Promise<readonly Candidate[]>;
   createStages(stages: readonly PipelineStage[]): Promise<void>;
+  replaceStages(jobId: string, stages: readonly PipelineStage[]): Promise<void>;
   stagesForJob(jobId: string): Promise<readonly PipelineStage[]>;
   createApplication(application: Application): Promise<Application>;
   findApplication(organizationId: string, applicationId: string): Promise<Application | undefined>;
@@ -22,6 +23,7 @@ export class InMemoryRecruitingRepository implements RecruitingRepository {
   async findCandidate(organizationId: string, candidateId: string) { const candidate = this.#candidates.get(candidateId); return candidate?.organizationId === organizationId ? candidate : undefined; }
   async listCandidates(organizationId: string) { return [...this.#candidates.values()].filter((candidate) => candidate.organizationId === organizationId); }
   async createStages(stages: readonly PipelineStage[]) { for (const stage of stages) this.#stages.set(stage.jobId, [...(this.#stages.get(stage.jobId) ?? []), stage]); }
+  async replaceStages(jobId: string, stages: readonly PipelineStage[]) { this.#stages.set(jobId, [...stages]); }
   async stagesForJob(jobId: string) { return [...(this.#stages.get(jobId) ?? [])].sort((left, right) => left.position - right.position); }
   async createApplication(application: Application) {
     if ([...this.#applications.values()].some((existing) => existing.organizationId === application.organizationId && existing.candidateId === application.candidateId && existing.jobId === application.jobId)) throw new Error("Candidate already applied to this job");

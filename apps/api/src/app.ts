@@ -16,6 +16,8 @@ const jobPatch = jobBody.partial().extend({ status: z.enum(["draft", "open", "cl
 const signInBody = z.object({ email: z.string().email(), organizationId: z.string().min(1) });
 const candidateBody = z.object({ name: z.string().trim().min(1), email: z.string().email(), phone: z.string().optional(), resumeText: z.string().default(""), source: z.string().min(1), tags: z.array(z.string()).default([]) });
 const applicationBody = z.object({ candidateId: z.string().min(1) });
+const moveBody = z.object({ destinationStageId: z.string().min(1), reason: z.string().max(1000).default("") });
+const reorderBody = z.object({ movingStageId: z.string().min(1), beforeStageId: z.string().optional() });
 
 export function buildApi(repository: JobRepository, recruitingRepository: RecruitingRepository, auth: AuthRepository, dependencies: { id: () => string; token: () => string; now: () => string }) {
   const app = Fastify({ logger: false });
@@ -90,6 +92,26 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
   app.get<{ Params: { organizationId: string }; Querystring: { jobId?: string } }>("/organizations/:organizationId/applications", async (request, reply) => {
     if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
     return recruiting.listApplications(request.params.organizationId, request.query.jobId);
+  });
+  app.get<{ Params: { organizationId: string; jobId: string } }>("/organizations/:organizationId/jobs/:jobId/stages", async (request, reply) => {
+    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
+    return recruiting.stages(request.params.jobId);
+  });
+  app.patch<{ Params: { organizationId: string; jobId: string } }>("/organizations/:organizationId/jobs/:jobId/stages/order", async (request, reply) => {
+    if (!(await authorize(request.headers.authorization, request.params.organizationId, "job:manage"))) return reply.code(403).send({ error: "Forbidden" });
+    const parsed = reorderBody.safeParse(request.body); if (!parsed.success) return reply.code(400).send({ error: "Invalid reorder" });
+    return recruiting.reorder(request.params.jobId, parsed.data.movingStageId, parsed.data.beforeStageId);
+  });
+  app.patch<{ Params: { organizationId: string; applicationId: string } }>("/organizations/:organizationId/applications/:applicationId/stage", async (request, reply) => {
+    const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:manage");
+    if (!principal) return reply.code(403).send({ error: "Forbidden" });
+    const parsed = moveBody.safeParse(request.body); if (!parsed.success) return reply.code(400).send({ error: "Invalid move" });
+    const transition = await recruiting.move(request.params.organizationId, request.params.applicationId, parsed.data.destinationStageId, principal.userId, parsed.data.reason);
+    return transition ?? reply.code(404).send({ error: "Application or stage not found" });
+  });
+  app.get<{ Params: { organizationId: string; applicationId: string } }>("/organizations/:organizationId/applications/:applicationId/activity", async (request, reply) => {
+    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
+    return recruiting.activity(request.params.organizationId, request.params.applicationId);
   });
   return app;
 }
