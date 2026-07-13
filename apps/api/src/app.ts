@@ -99,9 +99,10 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
     return updated ?? reply.code(404).send({ error: "Job not found" });
   });
   app.get<{ Params: { organizationId: string }; Querystring: { text?: string; source?: string; tags?: string; offset?: string; limit?: string } }>("/organizations/:organizationId/candidates", async (request, reply) => {
-    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
+    const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" });
     const query = normalizeCandidateQuery({ ...(request.query.text ? { text: request.query.text } : {}), ...(request.query.source ? { source: request.query.source } : {}), ...(request.query.tags ? { tags: request.query.tags.split(",").filter(Boolean) } : {}), offset: Number(request.query.offset ?? 0), limit: Number(request.query.limit ?? 25) });
-    return searchCandidates(await recruiting.listCandidates(request.params.organizationId), query);
+    const candidates = await recruiting.listCandidates(request.params.organizationId); const visible = principal.role === "interviewer" ? (await Promise.all(candidates.map(async (row) => await candidateVisible(principal, row.id) ? row : undefined))).filter((row) => row !== undefined) : candidates;
+    return searchCandidates(visible, query);
   });
   app.get<{ Params: { organizationId: string; candidateId: string } }>("/organizations/:organizationId/candidates/:candidateId", async (request, reply) => {
     const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" });
@@ -123,8 +124,8 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
     return application ? reply.code(201).send(application) : reply.code(404).send({ error: "Candidate, job, or pipeline not found" });
   });
   app.get<{ Params: { organizationId: string }; Querystring: { jobId?: string } }>("/organizations/:organizationId/applications", async (request, reply) => {
-    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
-    return recruiting.listApplications(request.params.organizationId, request.query.jobId);
+    const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" });
+    const applications = await recruiting.listApplications(request.params.organizationId, request.query.jobId); return principal.role === "interviewer" ? (await Promise.all(applications.map(async (row) => await applicationVisible(principal, row.id) ? row : undefined))).filter((row) => row !== undefined) : applications;
   });
   app.get<{ Params: { organizationId: string; jobId: string } }>("/organizations/:organizationId/jobs/:jobId/stages", async (request, reply) => {
     if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
@@ -143,7 +144,7 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
     return transition ?? reply.code(404).send({ error: "Application or stage not found" });
   });
   app.get<{ Params: { organizationId: string; applicationId: string } }>("/organizations/:organizationId/applications/:applicationId/activity", async (request, reply) => {
-    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
+    const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" }); if (!(await applicationVisible(principal, request.params.applicationId))) return reply.code(404).send({ error: "Application not found" });
     return recruiting.activity(request.params.organizationId, request.params.applicationId);
   });
   app.post<{ Params: { organizationId: string; applicationId: string } }>("/organizations/:organizationId/applications/:applicationId/interviews", async (request, reply) => {
@@ -152,7 +153,7 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
     return reply.code(201).send(await interviews.schedule({ organizationId: request.params.organizationId, applicationId: request.params.applicationId, ...parsed.data }));
   });
   app.get<{ Params: { organizationId: string; applicationId: string } }>("/organizations/:organizationId/applications/:applicationId/interviews", async (request, reply) => {
-    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
+    const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" }); if (!(await applicationVisible(principal, request.params.applicationId))) return reply.code(404).send({ error: "Application not found" });
     return interviews.list(request.params.organizationId, request.params.applicationId);
   });
   app.post<{ Params: { organizationId: string; interviewId: string } }>("/organizations/:organizationId/interviews/:interviewId/scorecards", async (request, reply) => {
@@ -163,11 +164,12 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
     return scorecard ? reply.code(201).send(scorecard) : reply.code(403).send({ error: "Not assigned to this interview" });
   });
   app.get<{ Params: { organizationId: string; candidateId: string } }>("/organizations/:organizationId/candidates/:candidateId/comments", async (request, reply) => {
-    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
+    const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" }); if (!(await candidateVisible(principal, request.params.candidateId))) return reply.code(404).send({ error: "Candidate not found" });
     return collaborationRepository.comments(request.params.organizationId, request.params.candidateId);
   });
   app.post<{ Params: { organizationId: string; candidateId: string } }>("/organizations/:organizationId/candidates/:candidateId/comments", async (request, reply) => {
     const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" });
+    if (!(await candidateVisible(principal, request.params.candidateId))) return reply.code(404).send({ error: "Candidate not found" });
     const parsed = commentBody.safeParse(request.body); if (!parsed.success) return reply.code(400).send({ error: "Invalid comment" });
     const comment = createComment({ organizationId: request.params.organizationId, candidateId: request.params.candidateId, authorId: principal.userId, body: parsed.data.body, directory: parsed.data.directory as MentionIdentity[] }, dependencies.id(), dependencies.now());
     return reply.code(201).send(await collaborationRepository.addComment(comment, mentionNotifications(comment, dependencies.id)));
