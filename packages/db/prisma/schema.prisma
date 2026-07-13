@@ -37,6 +37,8 @@ model User {
   name        String
   memberships Membership[]
   sessions    Session[]
+  panelAssignments InterviewPanel[]
+  scorecards Scorecard[]
 }
 
 model Membership {
@@ -134,8 +136,41 @@ model Application {
   job            Job @relation(fields: [jobId], references: [id])
   currentStage   PipelineStage @relation(fields: [currentStageId], references: [id])
   stageHistory   StageHistory[]
+  interviews     Interview[]
   @@unique([candidateId, jobId])
   @@index([organizationId, jobId, currentStageId])
+}
+
+model Interview {
+  id              String @id
+  organizationId  String
+  applicationId   String
+  stageId         String
+  scheduledAt     DateTime
+  durationMinutes Int
+  application     Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  panel           InterviewPanel[]
+  scorecards      Scorecard[]
+  @@index([organizationId, scheduledAt])
+}
+model InterviewPanel {
+  interviewId String
+  userId      String
+  interview   Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  user        User @relation(fields: [userId], references: [id])
+  @@id([interviewId, userId])
+}
+model Scorecard {
+  id             String @id
+  interviewId    String
+  interviewerId  String
+  overallRating  Int
+  recommendation String
+  feedback       String
+  submittedAt    DateTime @default(now())
+  interview      Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  interviewer    User @relation(fields: [interviewerId], references: [id])
+  @@unique([interviewId, interviewerId])
 }
 
 model StageHistory {

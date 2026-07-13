@@ -64,3 +64,4 @@ export class PrismaJobRepository implements JobRepository {
 
 export { InMemoryAuthRepository, type AuthRepository, type MembershipRecord, type SessionRecord, type UserRecord } from "./auth.js";
 export { InMemoryRecruitingRepository, type RecruitingRepository } from "./recruiting.js";
+export { InMemoryInterviewRepository, type InterviewRepository } from "./interviews.js";
