@@ -4,3 +4,4 @@ export { can, requireCapability, type Capability, type Role, type SessionPrincip
 export { createApplication, createCandidate, defaultPipeline, type Application, type Candidate, type PipelineStage } from "./recruiting.js";
 export { positionBetween, reorderStage } from "./ordering.js";
 export { moveApplication, type StageActivity } from "./pipeline.js";
+export { applicationReceipt, publishableJob, type OutboundMessage, type PublicJob } from "./public-careers.js";

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { signIn, type WebSession } from "./auth";
 import { CandidateWorkspace } from "./CandidateWorkspace";
 import { PipelineBoard } from "./PipelineBoard";
+import { CareersPage } from "./CareersPage";
 import { createJob, jobStatusAction, listJobs, setJobStatus } from "./jobs";
 
 function JobWorkspace({ session }: { session: WebSession }) {
@@ -43,16 +44,15 @@ function JobWorkspace({ session }: { session: WebSession }) {
 export function App() {
   const [session, setSession] = useState<WebSession>();
   const [error, setError] = useState<string>();
-  if (session) return <main><JobWorkspace session={session} /></main>;
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setError(undefined);
     const form = new FormData(event.currentTarget);
     try { setSession(await signIn(String(form.get("email")), String(form.get("organizationId")))); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Sign-in failed"); }
   };
-  return <main><h1>Sign in to Perch</h1><form onSubmit={(event) => void submit(event)}>
+  return <main><CareersPage />{session ? <JobWorkspace session={session} /> : <section><h1>Sign in to Perch</h1><form onSubmit={(event) => void submit(event)}>
     <label>Email<input defaultValue="recruiter@perch.test" name="email" type="email" required /></label>
     <label>Organization<input defaultValue="demo" name="organizationId" required /></label>
     <button type="submit">Sign in</button>
-  </form>{error ? <p role="alert">{error}</p> : null}</main>;
+  </form>{error ? <p role="alert">{error}</p> : null}</section>}</main>;
 }
