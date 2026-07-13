@@ -9,6 +9,7 @@ import { CollaborationPanel } from "./CollaborationPanel";
 import { CandidateSearch } from "./CandidateSearch";
 import { BulkWorkspace } from "./BulkWorkspace";
 import { OfferWorkspace } from "./OfferWorkspace";
+import { ReportingWorkspace } from "./ReportingWorkspace";
 import { createJob, jobStatusAction, listJobs, setJobStatus } from "./jobs";
 
 function JobWorkspace({ session }: { session: WebSession }) {
@@ -48,6 +49,7 @@ function JobWorkspace({ session }: { session: WebSession }) {
     <CandidateSearch session={session} />
     <BulkWorkspace session={session} />
     <OfferWorkspace session={session} />
+    <ReportingWorkspace session={session} />
   </>;
 }
 

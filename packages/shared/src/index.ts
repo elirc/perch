@@ -11,3 +11,4 @@ export { normalizeCandidateQuery, searchCandidates, type CandidatePage, type Can
 export { exportCandidateCsv, parseCandidateCsv, validateBulkCommand, type BulkCommand, type BulkItemResult } from "./bulk.js";
 export { decideOffer, draftOffer, submitOffer, transitionOffer, type ApprovalDecision, type Offer, type OfferStatus } from "./offers.js";
 export { canReadApplicationObject, canReadCandidateObject } from "./object-policy.js";
+export { completedStageDurations, funnelReport, type FunnelStage } from "./reporting.js";
