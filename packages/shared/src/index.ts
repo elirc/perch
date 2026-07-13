@@ -7,3 +7,4 @@ export { moveApplication, type StageActivity } from "./pipeline.js";
 export { applicationReceipt, publishableJob, type OutboundMessage, type PublicJob } from "./public-careers.js";
 export { scheduleInterview, submitScorecard, type Interview, type Scorecard } from "./interviews.js";
 export { createComment, mentionNotifications, resolveMentions, type CandidateComment, type MentionIdentity, type Notification } from "./collaboration.js";
+export { normalizeCandidateQuery, searchCandidates, type CandidatePage, type CandidateQuery, type SavedView } from "./search.js";

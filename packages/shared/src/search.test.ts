@@ -1,0 +1,3 @@
+import { describe, expect, it } from "vitest"; import { searchCandidates } from "./search.js";
+const candidate = (id: string, source: string, tags: string[]) => ({ id, organizationId: "o1", name: `Candidate ${id}`, email: `${id}@example.com`, resumeText: "TypeScript", source, tags, createdAt: id });
+describe("candidate search", () => { it("composes text, source, and tag filters", () => { const page = searchCandidates([candidate("1", "referral", ["staff"]), candidate("2", "careers", ["junior"])], { text: "candidate", source: "referral", tags: ["staff"], offset: 0, limit: 25 }); expect(page.items.map((row) => row.id)).toEqual(["1"]); }); });
