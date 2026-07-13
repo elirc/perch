@@ -11,7 +11,7 @@ describe("public careers API", () => {
     await recruiting.createStages(defaultPipeline("j1", () => `stage-${++sequence}`));
     const app = buildApi(jobs, recruiting, new InMemoryInterviewRepository(), new InMemoryAuthRepository(), { id: () => `id-${++sequence}`, token: () => "token", now: () => "2026-07-12T00:00:00Z" });
     expect((await app.inject({ method: "GET", url: "/careers/o1/jobs" })).json()).toHaveLength(1);
-    const response = await app.inject({ method: "POST", url: "/careers/o1/jobs/j1/applications", payload: { name: "Ada", email: "ada@example.com", resumeText: "Analytical engines" } });
+    const response = await app.inject({ method: "POST", url: "/careers/o1/jobs/j1/applications", payload: { name: "Ada", email: "ada@example.com", resumeText: "Analytical engines", idempotencyKey: "browser-submit-0" } });
     expect(response.statusCode).toBe(201);
     expect(response.json()).toMatchObject({ message: "Application received", receiptQueued: true });
     const replay = await app.inject({ method: "POST", url: "/careers/o1/jobs/j1/applications", payload: { name: "Ada", email: "ada@example.com", resumeText: "Analytical engines", idempotencyKey: "browser-submit-1" } });
