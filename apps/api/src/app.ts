@@ -20,7 +20,7 @@ const candidateBody = z.object({ name: z.string().trim().min(1), email: z.string
 const applicationBody = z.object({ candidateId: z.string().min(1) });
 const moveBody = z.object({ destinationStageId: z.string().min(1), reason: z.string().max(1000).default("") });
 const reorderBody = z.object({ movingStageId: z.string().min(1), beforeStageId: z.string().optional() });
-const publicApplicationBody = z.object({ name: z.string().trim().min(1).max(160), email: z.string().email(), phone: z.string().max(50).optional(), resumeText: z.string().max(100_000).default(""), source: z.string().max(100).default("careers") });
+const publicApplicationBody = z.object({ name: z.string().trim().min(1).max(160), email: z.string().email(), phone: z.string().max(50).optional(), resumeText: z.string().max(100_000).default(""), source: z.string().max(100).default("careers"), idempotencyKey: z.string().min(8).max(200) });
 const interviewBody = z.object({ stageId: z.string().min(1), scheduledAt: z.string().datetime(), durationMinutes: z.number().int().min(15).max(480), panelMemberIds: z.array(z.string().min(1)).min(1) });
 const scorecardBody = z.object({ overallRating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]), recommendation: z.enum(["strong_no", "no", "yes", "strong_yes"]), feedback: z.string().trim().min(1).max(10_000) });
 const commentBody = z.object({ body: z.string().trim().min(1).max(10_000), directory: z.array(z.object({ userId: z.string().min(1), handle: z.string().min(1) })).default([]) });
@@ -57,7 +57,7 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
     const parsed = publicApplicationBody.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "Invalid application", issues: parsed.error.flatten().fieldErrors });
     const data = parsed.data;
-    const result = await careers.apply(request.params.organizationId, request.params.jobId, { name: data.name, email: data.email, ...(data.phone !== undefined ? { phone: data.phone } : {}), resumeText: data.resumeText, source: data.source });
+    const result = await careers.apply(request.params.organizationId, request.params.jobId, { name: data.name, email: data.email, ...(data.phone !== undefined ? { phone: data.phone } : {}), resumeText: data.resumeText, source: data.source, idempotencyKey: data.idempotencyKey });
     return result ? reply.code(201).send(result) : reply.code(404).send({ error: "Open job not found" });
   });
   app.post("/sessions", async (request, reply) => {

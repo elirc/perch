@@ -32,7 +32,7 @@ export class InMemoryRecruitingRepository implements RecruitingRepository {
     this.#applications.set(application.id, application); return application;
   }
   async findApplication(organizationId: string, applicationId: string) { const application = this.#applications.get(applicationId); return application?.organizationId === organizationId ? application : undefined; }
-  async saveTransition(application: Application, activity: StageActivity) { this.#applications.set(application.id, application); this.#activity.push(activity); return application; }
+  async saveTransition(application: Application, activity: StageActivity) { const current = this.#applications.get(application.id); if (!current || current.version !== application.version - 1) throw new Error("Application version conflict"); this.#applications.set(application.id, application); this.#activity.push(activity); return application; }
   async activityForApplication(organizationId: string, applicationId: string) { return this.#activity.filter((activity) => activity.organizationId === organizationId && activity.applicationId === applicationId); }
   async recordOutbound(message: OutboundMessage) { this.#outbound.push(message); }
   async listApplications(organizationId: string, jobId?: string) { return [...this.#applications.values()].filter((application) => application.organizationId === organizationId && (!jobId || application.jobId === jobId)); }
