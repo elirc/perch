@@ -115,10 +115,24 @@ model Application {
   jobId          String
   currentStageId String
   createdAt      DateTime @default(now())
+  version        Int @default(0)
   organization   Organization @relation(fields: [organizationId], references: [id])
   candidate      Candidate @relation(fields: [candidateId], references: [id])
   job            Job @relation(fields: [jobId], references: [id])
   currentStage   PipelineStage @relation(fields: [currentStageId], references: [id])
+  stageHistory   StageHistory[]
   @@unique([candidateId, jobId])
   @@index([organizationId, jobId, currentStageId])
+}
+
+model StageHistory {
+  id            String @id
+  applicationId String
+  actorId       String
+  fromStageId   String
+  toStageId     String
+  reason        String
+  occurredAt    DateTime @default(now())
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  @@index([applicationId, occurredAt])
 }
