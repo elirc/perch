@@ -14,5 +14,10 @@ describe("public careers API", () => {
     const response = await app.inject({ method: "POST", url: "/careers/o1/jobs/j1/applications", payload: { name: "Ada", email: "ada@example.com", resumeText: "Analytical engines" } });
     expect(response.statusCode).toBe(201);
     expect(response.json()).toMatchObject({ message: "Application received", receiptQueued: true });
+    const replay = await app.inject({ method: "POST", url: "/careers/o1/jobs/j1/applications", payload: { name: "Ada", email: "ada@example.com", resumeText: "Analytical engines", idempotencyKey: "browser-submit-1" } });
+    const original = await app.inject({ method: "POST", url: "/careers/o1/jobs/j1/applications", payload: { name: "Grace", email: "grace@example.com", resumeText: "Compilers", idempotencyKey: "browser-submit-2" } });
+    const duplicate = await app.inject({ method: "POST", url: "/careers/o1/jobs/j1/applications", payload: { name: "Grace", email: "grace@example.com", resumeText: "Compilers", idempotencyKey: "browser-submit-2" } });
+    expect(replay.statusCode).toBe(201);
+    expect(duplicate.json().applicationId).toBe(original.json().applicationId);
   });
 });
