@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { signIn, type WebSession } from "./auth";
 import { CandidateWorkspace } from "./CandidateWorkspace";
+import { PipelineBoard } from "./PipelineBoard";
 import { createJob, jobStatusAction, listJobs, setJobStatus } from "./jobs";
 
 function JobWorkspace({ session }: { session: WebSession }) {
@@ -35,6 +36,7 @@ function JobWorkspace({ session }: { session: WebSession }) {
       <button onClick={() => transition.mutate({ id: job.id, status: job.status === "open" ? "closed" : "open" })}>{jobStatusAction(job.status)}</button>
     </li>)}</ul>
     <CandidateWorkspace session={session} />
+    <PipelineBoard session={session} />
   </>;
 }
 

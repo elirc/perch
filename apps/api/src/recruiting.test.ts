@@ -14,5 +14,10 @@ describe("candidate and application API", () => {
     const application = await app.inject({ method: "POST", url: `/organizations/o1/jobs/${job.id}/applications`, headers, payload: { candidateId: candidate.id } });
     expect(application.statusCode).toBe(201);
     expect(application.json()).toMatchObject({ candidateId: candidate.id, jobId: job.id });
+    const stages = (await app.inject({ method: "GET", url: `/organizations/o1/jobs/${job.id}/stages`, headers })).json();
+    const moved = await app.inject({ method: "PATCH", url: `/organizations/o1/applications/${application.json().id}/stage`, headers, payload: { destinationStageId: stages[1].id, reason: "Pass screen" } });
+    expect(moved.json().application).toMatchObject({ currentStageId: stages[1].id, version: 1 });
+    const activity = await app.inject({ method: "GET", url: `/organizations/o1/applications/${application.json().id}/activity`, headers });
+    expect(activity.json()).toMatchObject([{ actorId: "u1", reason: "Pass screen" }]);
   });
 });
