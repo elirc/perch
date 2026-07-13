@@ -9,3 +9,4 @@ export { scheduleInterview, submitScorecard, type Interview, type Scorecard } fr
 export { createComment, mentionNotifications, resolveMentions, type CandidateComment, type MentionIdentity, type Notification } from "./collaboration.js";
 export { normalizeCandidateQuery, searchCandidates, type CandidatePage, type CandidateQuery, type SavedView } from "./search.js";
 export { exportCandidateCsv, parseCandidateCsv, validateBulkCommand, type BulkCommand, type BulkItemResult } from "./bulk.js";
+export { decideOffer, draftOffer, submitOffer, transitionOffer, type ApprovalDecision, type Offer, type OfferStatus } from "./offers.js";

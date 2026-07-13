@@ -66,3 +66,4 @@ export { InMemoryAuthRepository, type AuthRepository, type MembershipRecord, typ
 export { InMemoryRecruitingRepository, type RecruitingRepository } from "./recruiting.js";
 export { InMemoryInterviewRepository, type InterviewRepository } from "./interviews.js";
 export { InMemoryCollaborationRepository, type CollaborationRepository } from "./collaboration.js";
+export { InMemoryOfferRepository, type OfferRepository } from "./offers.js";
