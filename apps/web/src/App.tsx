@@ -62,9 +62,9 @@ export function App() {
     try { setSession(await signIn(String(form.get("email")), String(form.get("organizationId")))); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Sign-in failed"); }
   };
-  return <main><CareersPage />{session ? <JobWorkspace session={session} /> : <section><h1>Sign in to Perch</h1><form onSubmit={(event) => void submit(event)}>
+  return <><a className="skip-link" href="#main-content">Skip to main content</a><header className="app-header"><strong>Perch</strong><p>A humane applicant tracking system—and an inspectable engineering course.</p></header><main id="main-content" tabIndex={-1}><CareersPage />{session ? <JobWorkspace session={session} /> : <section><h1>Sign in to Perch</h1><form onSubmit={(event) => void submit(event)}>
     <label>Email<input defaultValue="recruiter@perch.test" name="email" type="email" required /></label>
     <label>Organization<input defaultValue="demo" name="organizationId" required /></label>
     <button type="submit">Sign in</button>
-  </form>{error ? <p role="alert">{error}</p> : null}</section>}</main>;
+  </form>{error ? <p role="alert">{error}</p> : null}</section>}</main></>;
 }
