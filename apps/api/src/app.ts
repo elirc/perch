@@ -1,9 +1,10 @@
-import type { AuthRepository, JobRepository } from "@perch/db";
-import { can, type Capability, type SessionPrincipal } from "@perch/shared";
+import type { AuthRepository, JobRepository, RecruitingRepository } from "@perch/db";
+import { can, defaultPipeline, type Capability, type SessionPrincipal } from "@perch/shared";
 import Fastify from "fastify";
 import { z } from "zod";
 import { JobService } from "./jobs.js";
 import { SessionService } from "./sessions.js";
+import { RecruitingService } from "./recruiting.js";
 
 const jobBody = z.object({
   title: z.string().trim().min(1).max(160),
@@ -13,11 +14,14 @@ const jobBody = z.object({
 });
 const jobPatch = jobBody.partial().extend({ status: z.enum(["draft", "open", "closed"]).optional() });
 const signInBody = z.object({ email: z.string().email(), organizationId: z.string().min(1) });
+const candidateBody = z.object({ name: z.string().trim().min(1), email: z.string().email(), phone: z.string().optional(), resumeText: z.string().default(""), source: z.string().min(1), tags: z.array(z.string()).default([]) });
+const applicationBody = z.object({ candidateId: z.string().min(1) });
 
-export function buildApi(repository: JobRepository, auth: AuthRepository, dependencies: { id: () => string; token: () => string; now: () => string }) {
+export function buildApi(repository: JobRepository, recruitingRepository: RecruitingRepository, auth: AuthRepository, dependencies: { id: () => string; token: () => string; now: () => string }) {
   const app = Fastify({ logger: false });
   const service = new JobService(repository, dependencies.id, dependencies.now);
   const sessions = new SessionService(auth, dependencies.id, dependencies.token, dependencies.now);
+  const recruiting = new RecruitingService(recruitingRepository, dependencies.id, dependencies.now);
 
   async function authorize(header: string | undefined, organizationId: string, capability: Capability): Promise<SessionPrincipal | undefined> {
     const token = header?.startsWith("Bearer ") ? header.slice(7) : undefined;
@@ -43,7 +47,10 @@ export function buildApi(repository: JobRepository, auth: AuthRepository, depend
     if (!parsed.success) return reply.code(400).send({ error: "Invalid job", issues: parsed.error.flatten().fieldErrors });
     // LEARN: Organization identity comes from the trusted route/session context,
     // never from a client body that could write into another tenant.
-    return reply.code(201).send(await service.create({ ...parsed.data, organizationId: request.params.organizationId }));
+    const job = await service.create({ ...parsed.data, organizationId: request.params.organizationId });
+    let stageIndex = 0;
+    await recruitingRepository.createStages(defaultPipeline(job.id, () => `${job.id}:stage:${++stageIndex}`));
+    return reply.code(201).send(job);
   });
   app.patch<{ Params: { organizationId: string; jobId: string } }>("/organizations/:organizationId/jobs/:jobId", async (request, reply) => {
     if (!(await authorize(request.headers.authorization, request.params.organizationId, "job:manage"))) return reply.code(403).send({ error: "Forbidden" });
@@ -61,6 +68,28 @@ export function buildApi(repository: JobRepository, auth: AuthRepository, depend
     };
     const updated = await service.update(request.params.organizationId, request.params.jobId, changes);
     return updated ?? reply.code(404).send({ error: "Job not found" });
+  });
+  app.get<{ Params: { organizationId: string } }>("/organizations/:organizationId/candidates", async (request, reply) => {
+    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
+    return recruiting.listCandidates(request.params.organizationId);
+  });
+  app.post<{ Params: { organizationId: string } }>("/organizations/:organizationId/candidates", async (request, reply) => {
+    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:manage"))) return reply.code(403).send({ error: "Forbidden" });
+    const parsed = candidateBody.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Invalid candidate", issues: parsed.error.flatten().fieldErrors });
+    const data = parsed.data;
+    return reply.code(201).send(await recruiting.createCandidate({ organizationId: request.params.organizationId, name: data.name, email: data.email, ...(data.phone !== undefined ? { phone: data.phone } : {}), resumeText: data.resumeText, source: data.source, tags: data.tags }));
+  });
+  app.post<{ Params: { organizationId: string; jobId: string } }>("/organizations/:organizationId/jobs/:jobId/applications", async (request, reply) => {
+    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:manage"))) return reply.code(403).send({ error: "Forbidden" });
+    const parsed = applicationBody.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: "Invalid application" });
+    const application = await recruiting.apply(request.params.organizationId, parsed.data.candidateId, request.params.jobId);
+    return application ? reply.code(201).send(application) : reply.code(404).send({ error: "Candidate, job, or pipeline not found" });
+  });
+  app.get<{ Params: { organizationId: string }; Querystring: { jobId?: string } }>("/organizations/:organizationId/applications", async (request, reply) => {
+    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
+    return recruiting.listApplications(request.params.organizationId, request.query.jobId);
   });
   return app;
 }

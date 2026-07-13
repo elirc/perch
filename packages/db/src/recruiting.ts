@@ -2,6 +2,7 @@ import type { Application, Candidate, PipelineStage } from "@perch/shared";
 
 export interface RecruitingRepository {
   createCandidate(candidate: Candidate): Promise<Candidate>;
+  findCandidate(organizationId: string, candidateId: string): Promise<Candidate | undefined>;
   listCandidates(organizationId: string): Promise<readonly Candidate[]>;
   createStages(stages: readonly PipelineStage[]): Promise<void>;
   stagesForJob(jobId: string): Promise<readonly PipelineStage[]>;
@@ -14,6 +15,7 @@ export class InMemoryRecruitingRepository implements RecruitingRepository {
   readonly #stages = new Map<string, PipelineStage[]>();
   readonly #applications = new Map<string, Application>();
   async createCandidate(candidate: Candidate) { this.#candidates.set(candidate.id, candidate); return candidate; }
+  async findCandidate(organizationId: string, candidateId: string) { const candidate = this.#candidates.get(candidateId); return candidate?.organizationId === organizationId ? candidate : undefined; }
   async listCandidates(organizationId: string) { return [...this.#candidates.values()].filter((candidate) => candidate.organizationId === organizationId); }
   async createStages(stages: readonly PipelineStage[]) { for (const stage of stages) this.#stages.set(stage.jobId, [...(this.#stages.get(stage.jobId) ?? []), stage]); }
   async stagesForJob(jobId: string) { return [...(this.#stages.get(jobId) ?? [])].sort((left, right) => left.position - right.position); }
