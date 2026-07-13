@@ -5,3 +5,4 @@ export { createApplication, createCandidate, defaultPipeline, type Application, 
 export { positionBetween, reorderStage } from "./ordering.js";
 export { moveApplication, type StageActivity } from "./pipeline.js";
 export { applicationReceipt, publishableJob, type OutboundMessage, type PublicJob } from "./public-careers.js";
+export { scheduleInterview, submitScorecard, type Interview, type Scorecard } from "./interviews.js";

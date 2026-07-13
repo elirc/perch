@@ -1,4 +1,4 @@
-import { InMemoryAuthRepository, InMemoryJobRepository, InMemoryRecruitingRepository } from "@perch/db";
+import { InMemoryAuthRepository, InMemoryInterviewRepository, InMemoryJobRepository, InMemoryRecruitingRepository } from "@perch/db";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildApi } from "./app.js";
 
@@ -6,7 +6,7 @@ describe("Job REST API", () => {
   const auth = new InMemoryAuthRepository();
   auth.addUser({ id: "user-1", email: "recruiter@perch.test", name: "Riley Recruiter" });
   auth.addMembership({ userId: "user-1", organizationId: "org-1", role: "recruiter" });
-  const app = buildApi(new InMemoryJobRepository(), new InMemoryRecruitingRepository(), auth, { id: () => "job-1", token: () => "session-token", now: () => "2026-07-12T00:00:00Z" });
+  const app = buildApi(new InMemoryJobRepository(), new InMemoryRecruitingRepository(), new InMemoryInterviewRepository(), auth, { id: () => "job-1", token: () => "session-token", now: () => "2026-07-12T00:00:00Z" });
   afterEach(() => app.ready());
   const authorized = { authorization: "Bearer session-token" };
 

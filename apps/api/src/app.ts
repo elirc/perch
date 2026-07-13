@@ -1,4 +1,4 @@
-import type { AuthRepository, JobRepository, RecruitingRepository } from "@perch/db";
+import type { AuthRepository, InterviewRepository, JobRepository, RecruitingRepository } from "@perch/db";
 import { can, defaultPipeline, type Capability, type SessionPrincipal } from "@perch/shared";
 import Fastify from "fastify";
 import { z } from "zod";
@@ -6,6 +6,7 @@ import { JobService } from "./jobs.js";
 import { SessionService } from "./sessions.js";
 import { RecruitingService } from "./recruiting.js";
 import { CareersService } from "./careers.js";
+import { InterviewService } from "./interviews.js";
 
 const jobBody = z.object({
   title: z.string().trim().min(1).max(160),
@@ -20,13 +21,16 @@ const applicationBody = z.object({ candidateId: z.string().min(1) });
 const moveBody = z.object({ destinationStageId: z.string().min(1), reason: z.string().max(1000).default("") });
 const reorderBody = z.object({ movingStageId: z.string().min(1), beforeStageId: z.string().optional() });
 const publicApplicationBody = z.object({ name: z.string().trim().min(1).max(160), email: z.string().email(), phone: z.string().max(50).optional(), resumeText: z.string().max(100_000).default(""), source: z.string().max(100).default("careers") });
+const interviewBody = z.object({ stageId: z.string().min(1), scheduledAt: z.string().datetime(), durationMinutes: z.number().int().min(15).max(480), panelMemberIds: z.array(z.string().min(1)).min(1) });
+const scorecardBody = z.object({ overallRating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]), recommendation: z.enum(["strong_no", "no", "yes", "strong_yes"]), feedback: z.string().trim().min(1).max(10_000) });
 
-export function buildApi(repository: JobRepository, recruitingRepository: RecruitingRepository, auth: AuthRepository, dependencies: { id: () => string; token: () => string; now: () => string }) {
+export function buildApi(repository: JobRepository, recruitingRepository: RecruitingRepository, interviewRepository: InterviewRepository, auth: AuthRepository, dependencies: { id: () => string; token: () => string; now: () => string }) {
   const app = Fastify({ logger: false });
   const service = new JobService(repository, dependencies.id, dependencies.now);
   const sessions = new SessionService(auth, dependencies.id, dependencies.token, dependencies.now);
   const recruiting = new RecruitingService(recruitingRepository, dependencies.id, dependencies.now);
   const careers = new CareersService(repository, recruitingRepository, dependencies.id, dependencies.now);
+  const interviews = new InterviewService(interviewRepository, dependencies.id, dependencies.now);
 
   async function authorize(header: string | undefined, organizationId: string, capability: Capability): Promise<SessionPrincipal | undefined> {
     const token = header?.startsWith("Bearer ") ? header.slice(7) : undefined;
@@ -86,6 +90,10 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
     if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
     return recruiting.listCandidates(request.params.organizationId);
   });
+  app.get<{ Params: { organizationId: string; candidateId: string } }>("/organizations/:organizationId/candidates/:candidateId", async (request, reply) => {
+    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
+    return (await recruitingRepository.findCandidate(request.params.organizationId, request.params.candidateId)) ?? reply.code(404).send({ error: "Candidate not found" });
+  });
   app.post<{ Params: { organizationId: string } }>("/organizations/:organizationId/candidates", async (request, reply) => {
     if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:manage"))) return reply.code(403).send({ error: "Forbidden" });
     const parsed = candidateBody.safeParse(request.body);
@@ -123,6 +131,22 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
   app.get<{ Params: { organizationId: string; applicationId: string } }>("/organizations/:organizationId/applications/:applicationId/activity", async (request, reply) => {
     if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
     return recruiting.activity(request.params.organizationId, request.params.applicationId);
+  });
+  app.post<{ Params: { organizationId: string; applicationId: string } }>("/organizations/:organizationId/applications/:applicationId/interviews", async (request, reply) => {
+    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:manage"))) return reply.code(403).send({ error: "Forbidden" });
+    const parsed = interviewBody.safeParse(request.body); if (!parsed.success) return reply.code(400).send({ error: "Invalid interview" });
+    return reply.code(201).send(await interviews.schedule({ organizationId: request.params.organizationId, applicationId: request.params.applicationId, ...parsed.data }));
+  });
+  app.get<{ Params: { organizationId: string; applicationId: string } }>("/organizations/:organizationId/applications/:applicationId/interviews", async (request, reply) => {
+    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
+    return interviews.list(request.params.organizationId, request.params.applicationId);
+  });
+  app.post<{ Params: { organizationId: string; interviewId: string } }>("/organizations/:organizationId/interviews/:interviewId/scorecards", async (request, reply) => {
+    const principal = await authorize(request.headers.authorization, request.params.organizationId, "interview:score");
+    if (!principal) return reply.code(403).send({ error: "Forbidden" });
+    const parsed = scorecardBody.safeParse(request.body); if (!parsed.success) return reply.code(400).send({ error: "Invalid scorecard" });
+    const scorecard = await interviews.score(request.params.organizationId, request.params.interviewId, principal.userId, parsed.data);
+    return scorecard ? reply.code(201).send(scorecard) : reply.code(403).send({ error: "Not assigned to this interview" });
   });
   return app;
 }
