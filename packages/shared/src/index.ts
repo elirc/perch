@@ -8,3 +8,4 @@ export { applicationReceipt, publishableJob, type OutboundMessage, type PublicJo
 export { scheduleInterview, submitScorecard, type Interview, type Scorecard } from "./interviews.js";
 export { createComment, mentionNotifications, resolveMentions, type CandidateComment, type MentionIdentity, type Notification } from "./collaboration.js";
 export { normalizeCandidateQuery, searchCandidates, type CandidatePage, type CandidateQuery, type SavedView } from "./search.js";
+export { exportCandidateCsv, parseCandidateCsv, validateBulkCommand, type BulkCommand, type BulkItemResult } from "./bulk.js";
