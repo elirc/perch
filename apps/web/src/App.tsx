@@ -4,6 +4,7 @@ import { signIn, type WebSession } from "./auth";
 import { CandidateWorkspace } from "./CandidateWorkspace";
 import { PipelineBoard } from "./PipelineBoard";
 import { CareersPage } from "./CareersPage";
+import { InterviewWorkspace } from "./InterviewWorkspace";
 import { createJob, jobStatusAction, listJobs, setJobStatus } from "./jobs";
 
 function JobWorkspace({ session }: { session: WebSession }) {
@@ -38,6 +39,7 @@ function JobWorkspace({ session }: { session: WebSession }) {
     </li>)}</ul>
     <CandidateWorkspace session={session} />
     <PipelineBoard session={session} />
+    <InterviewWorkspace session={session} />
   </>;
 }
 
