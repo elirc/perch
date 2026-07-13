@@ -1,0 +1,8 @@
+import type { Application, Candidate } from "@perch/shared";
+
+const headers = (token: string) => ({ authorization: `Bearer ${token}`, "content-type": "application/json" });
+export async function listCandidates(token: string): Promise<Candidate[]> { const response = await fetch("/api/organizations/demo/candidates", { headers: headers(token) }); if (!response.ok) throw new Error("Could not load candidates"); return response.json() as Promise<Candidate[]>; }
+export async function createCandidate(input: Pick<Candidate, "name" | "email" | "resumeText" | "source">, token: string): Promise<Candidate> { const response = await fetch("/api/organizations/demo/candidates", { method: "POST", headers: headers(token), body: JSON.stringify(input) }); if (!response.ok) throw new Error("Could not create candidate"); return response.json() as Promise<Candidate>; }
+export async function applyCandidate(candidateId: string, jobId: string, token: string): Promise<Application> { const response = await fetch(`/api/organizations/demo/jobs/${jobId}/applications`, { method: "POST", headers: headers(token), body: JSON.stringify({ candidateId }) }); if (!response.ok) throw new Error("Could not create application"); return response.json() as Promise<Application>; }
+export async function listApplications(token: string): Promise<Application[]> { const response = await fetch("/api/organizations/demo/applications", { headers: headers(token) }); if (!response.ok) throw new Error("Could not load applications"); return response.json() as Promise<Application[]>; }
+export const candidateSummary = (candidate: Pick<Candidate, "name" | "email" | "source">) => `${candidate.name} · ${candidate.email} · ${candidate.source}`;
