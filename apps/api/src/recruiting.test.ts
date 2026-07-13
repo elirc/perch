@@ -11,6 +11,7 @@ describe("candidate and application API", () => {
     const headers = { authorization: "Bearer token" };
     const job = (await app.inject({ method: "POST", url: "/organizations/o1/jobs", headers, payload: { title: "Engineer", department: "Engineering", location: "Remote", description: "Build" } })).json();
     const candidate = (await app.inject({ method: "POST", url: "/organizations/o1/candidates", headers, payload: { name: "Ada", email: "ada@example.com", source: "referral" } })).json();
+    expect((await app.inject({ method: "GET", url: "/organizations/o1/candidates?text=ada&source=referral&limit=10", headers })).json()).toMatchObject({ total: 1, items: [{ id: candidate.id }] });
     const application = await app.inject({ method: "POST", url: `/organizations/o1/jobs/${job.id}/applications`, headers, payload: { candidateId: candidate.id } });
     expect(application.statusCode).toBe(201);
     expect(application.json()).toMatchObject({ candidateId: candidate.id, jobId: job.id });
