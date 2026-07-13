@@ -1,4 +1,4 @@
-import { InMemoryAuthRepository, InMemoryJobRepository, InMemoryRecruitingRepository } from "@perch/db";
+import { InMemoryAuthRepository, InMemoryInterviewRepository, InMemoryJobRepository, InMemoryRecruitingRepository } from "@perch/db";
 import { describe, expect, it } from "vitest";
 import { buildApi } from "./app.js";
 
@@ -6,7 +6,7 @@ describe("candidate and application API", () => {
   it("creates one candidate and a job-specific application", async () => {
     const auth = new InMemoryAuthRepository(); auth.addUser({ id: "u1", email: "r@p.test", name: "Recruiter" }); auth.addMembership({ userId: "u1", organizationId: "o1", role: "recruiter" });
     let sequence = 0;
-    const app = buildApi(new InMemoryJobRepository(), new InMemoryRecruitingRepository(), auth, { id: () => `id-${++sequence}`, token: () => "token", now: () => "2026-07-12T00:00:00Z" });
+    const app = buildApi(new InMemoryJobRepository(), new InMemoryRecruitingRepository(), new InMemoryInterviewRepository(), auth, { id: () => `id-${++sequence}`, token: () => "token", now: () => "2026-07-12T00:00:00Z" });
     await app.inject({ method: "POST", url: "/sessions", payload: { email: "r@p.test", organizationId: "o1" } });
     const headers = { authorization: "Bearer token" };
     const job = (await app.inject({ method: "POST", url: "/organizations/o1/jobs", headers, payload: { title: "Engineer", department: "Engineering", location: "Remote", description: "Build" } })).json();
