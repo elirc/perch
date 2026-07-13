@@ -98,9 +98,9 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
     const updated = await service.update(request.params.organizationId, request.params.jobId, changes);
     return updated ?? reply.code(404).send({ error: "Job not found" });
   });
-  app.get<{ Params: { organizationId: string }; Querystring: { text?: string; source?: string; tags?: string; offset?: string; limit?: string } }>("/organizations/:organizationId/candidates", async (request, reply) => {
+  app.get<{ Params: { organizationId: string }; Querystring: { text?: string; source?: string; tags?: string; cursor?: string; offset?: string; limit?: string } }>("/organizations/:organizationId/candidates", async (request, reply) => {
     const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" });
-    const query = normalizeCandidateQuery({ ...(request.query.text ? { text: request.query.text } : {}), ...(request.query.source ? { source: request.query.source } : {}), ...(request.query.tags ? { tags: request.query.tags.split(",").filter(Boolean) } : {}), offset: Number(request.query.offset ?? 0), limit: Number(request.query.limit ?? 25) });
+    const query = normalizeCandidateQuery({ ...(request.query.text ? { text: request.query.text } : {}), ...(request.query.source ? { source: request.query.source } : {}), ...(request.query.tags ? { tags: request.query.tags.split(",").filter(Boolean) } : {}), ...(request.query.cursor ? { cursor: request.query.cursor } : {}), offset: Number(request.query.offset ?? 0), limit: Number(request.query.limit ?? 25) });
     const candidates = await recruiting.listCandidates(request.params.organizationId); const visible = principal.role === "interviewer" ? (await Promise.all(candidates.map(async (row) => await candidateVisible(principal, row.id) ? row : undefined))).filter((row) => row !== undefined) : candidates;
     return searchCandidates(visible, query);
   });
