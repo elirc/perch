@@ -1,5 +1,5 @@
-import type { AuthRepository, InterviewRepository, JobRepository, RecruitingRepository } from "@perch/db";
-import { can, defaultPipeline, type Capability, type SessionPrincipal } from "@perch/shared";
+import { InMemoryCollaborationRepository, type AuthRepository, type CollaborationRepository, type InterviewRepository, type JobRepository, type RecruitingRepository } from "@perch/db";
+import { can, createComment, defaultPipeline, mentionNotifications, type Capability, type MentionIdentity, type SessionPrincipal } from "@perch/shared";
 import Fastify from "fastify";
 import { z } from "zod";
 import { JobService } from "./jobs.js";
@@ -23,8 +23,10 @@ const reorderBody = z.object({ movingStageId: z.string().min(1), beforeStageId: 
 const publicApplicationBody = z.object({ name: z.string().trim().min(1).max(160), email: z.string().email(), phone: z.string().max(50).optional(), resumeText: z.string().max(100_000).default(""), source: z.string().max(100).default("careers") });
 const interviewBody = z.object({ stageId: z.string().min(1), scheduledAt: z.string().datetime(), durationMinutes: z.number().int().min(15).max(480), panelMemberIds: z.array(z.string().min(1)).min(1) });
 const scorecardBody = z.object({ overallRating: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]), recommendation: z.enum(["strong_no", "no", "yes", "strong_yes"]), feedback: z.string().trim().min(1).max(10_000) });
+const commentBody = z.object({ body: z.string().trim().min(1).max(10_000), directory: z.array(z.object({ userId: z.string().min(1), handle: z.string().min(1) })).default([]) });
+const readBody = z.object({ ids: z.array(z.string().min(1)).max(100) });
 
-export function buildApi(repository: JobRepository, recruitingRepository: RecruitingRepository, interviewRepository: InterviewRepository, auth: AuthRepository, dependencies: { id: () => string; token: () => string; now: () => string }) {
+export function buildApi(repository: JobRepository, recruitingRepository: RecruitingRepository, interviewRepository: InterviewRepository, auth: AuthRepository, dependencies: { id: () => string; token: () => string; now: () => string }, collaborationRepository: CollaborationRepository = new InMemoryCollaborationRepository()) {
   const app = Fastify({ logger: false });
   const service = new JobService(repository, dependencies.id, dependencies.now);
   const sessions = new SessionService(auth, dependencies.id, dependencies.token, dependencies.now);
@@ -148,5 +150,17 @@ export function buildApi(repository: JobRepository, recruitingRepository: Recrui
     const scorecard = await interviews.score(request.params.organizationId, request.params.interviewId, principal.userId, parsed.data);
     return scorecard ? reply.code(201).send(scorecard) : reply.code(403).send({ error: "Not assigned to this interview" });
   });
+  app.get<{ Params: { organizationId: string; candidateId: string } }>("/organizations/:organizationId/candidates/:candidateId/comments", async (request, reply) => {
+    if (!(await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"))) return reply.code(403).send({ error: "Forbidden" });
+    return collaborationRepository.comments(request.params.organizationId, request.params.candidateId);
+  });
+  app.post<{ Params: { organizationId: string; candidateId: string } }>("/organizations/:organizationId/candidates/:candidateId/comments", async (request, reply) => {
+    const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" });
+    const parsed = commentBody.safeParse(request.body); if (!parsed.success) return reply.code(400).send({ error: "Invalid comment" });
+    const comment = createComment({ organizationId: request.params.organizationId, candidateId: request.params.candidateId, authorId: principal.userId, body: parsed.data.body, directory: parsed.data.directory as MentionIdentity[] }, dependencies.id(), dependencies.now());
+    return reply.code(201).send(await collaborationRepository.addComment(comment, mentionNotifications(comment, dependencies.id)));
+  });
+  app.get<{ Params: { organizationId: string } }>("/organizations/:organizationId/notifications", async (request, reply) => { const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" }); return collaborationRepository.notifications(request.params.organizationId, principal.userId); });
+  app.patch<{ Params: { organizationId: string } }>("/organizations/:organizationId/notifications/read", async (request, reply) => { const principal = await authorize(request.headers.authorization, request.params.organizationId, "candidate:read"); if (!principal) return reply.code(403).send({ error: "Forbidden" }); const parsed = readBody.safeParse(request.body); if (!parsed.success) return reply.code(400).send({ error: "Invalid notification page" }); return { updated: await collaborationRepository.markRead(request.params.organizationId, principal.userId, parsed.data.ids, dependencies.now()) }; });
   return app;
 }
