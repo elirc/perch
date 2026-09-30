@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const subject = await import(process.argv.includes('--reference') ? '../_answers/reference.mjs' : './exercise.mjs');
+const {initialSearch,reduceSearch:r}=subject;
+const start=(s,id,q)=>r(s,{type:'start',requestId:id,query:q});
+test('initial state is explicit',()=>assert.deepEqual(initialSearch(),{requestId:0,query:'',status:'idle',items:[],error:null}));
+test('latest request wins when responses reverse',()=>{let s=start(start(initialSearch(),1,'ad'),2,'ada');s=r(s,{type:'success',requestId:2,items:['Ada']});const before=s;assert.equal(r(s,{type:'success',requestId:1,items:['Adam']}),before);assert.deepEqual(s.items,['Ada']);});
+test('late failure cannot erase newer success',()=>{let s=start(initialSearch(),2,'ada');s=r(s,{type:'success',requestId:2,items:['Ada']});assert.equal(r(s,{type:'failure',requestId:1,error:'offline'}),s);});
+test('duplicate terminal response is ignored',()=>{let s=start(initialSearch(),1,'a');s=r(s,{type:'success',requestId:1,items:['A']});assert.equal(r(s,{type:'success',requestId:1,items:['Wrong']}),s);});
+test('empty success differs from failure',()=>{const s=start(initialSearch(),1,'none');assert.equal(r(s,{type:'success',requestId:1,items:[]}).status,'success');assert.equal(r(s,{type:'failure',requestId:1,error:'offline'}).status,'error');});
+test('new start clears prior error and old starts do nothing',()=>{let s=start(initialSearch(),2,'a');s=r(s,{type:'failure',requestId:2,error:'offline'});assert.equal(start(s,1,'old'),s);const n=start(s,3,'b');assert.equal(n.error,null);assert.equal(n.status,'loading');});
+test('input state and response arrays are not mutated or retained',()=>{const s=Object.freeze(start(initialSearch(),1,'a'));const items=['A'];const n=r(s,{type:'success',requestId:1,items});items.push('B');assert.deepEqual(n.items,['A']);assert.equal(s.status,'loading');});

@@ -65,3 +65,11 @@ training/
 Incident code lives on branches `training/incidents/001-search-debounce-timer-leak` and
 `training/incidents/002-careers-email-validation-drift`, based on `main` @ `1cfb059`. `main` is
 untouched except for this `training/` directory.
+
+
+## Extended current-source course
+
+[Open the extended course](extended-course/README.md) for a progressive route with prediction exercises, separate solutions, an independent capstone, and bounded labs. The larger expansion remains in progress; the available route states its current scope.
+
+
+The [extended current-source course](extended-course/README.md) is complete: 34 main chapters, separate reviews, independent capstones, an evidence workbook, and bounded educational runners. See its route for executed-check scope and proposed implementation boundaries.

@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const subject = await import(process.argv.includes('--reference') ? '../_interviewer/reference.mjs' : './exercise.mjs');
+const {rankCandidates:f}=subject;const c=(id,skills)=>({id,skills});
+test('scores unique required matches',()=>assert.deepEqual(f(['React','TS'],[c('a',['react'])]),[{id:'a',score:1,matched:['react'],missing:['ts']}]));
+test('duplicates do not inflate score',()=>assert.equal(f(['react',' React '],[c('a',['react','REACT'])])[0].score,1));
+test('empty normalized tokens disappear',()=>assert.deepEqual(f([' '],[c('a',[''])])[0].matched,[]));
+test('higher score precedes lower',()=>assert.deepEqual(f(['a','b'],[c('x',['a']),c('y',['a','b'])]).map(x=>x.id),['y','x']));
+test('score ties use opaque ID order',()=>assert.deepEqual(f([],[c('b',[]),c('a',[])]).map(x=>x.id),['a','b']));
+test('matched and missing preserve required order',()=>{const x=f(['z','a','b'],[c('x',['b','z'])])[0];assert.deepEqual(x.matched,['z','b']);assert.deepEqual(x.missing,['a']);});
+test('frozen inputs remain usable',()=>{const req=Object.freeze([' A ']);const x=Object.freeze([Object.freeze(c('x',Object.freeze(['a'])))]);assert.equal(f(req,x)[0].score,1);assert.equal(req[0],' A ');});

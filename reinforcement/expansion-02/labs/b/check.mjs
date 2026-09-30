@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const subject = await import(process.argv.includes('--reference') ? '../../_answers/b.mjs' : './exercise.mjs');
+const {readRetry:r}=subject;
+test('bounded exponential read delays',()=>{assert.deepEqual(r({method:'GET',status:503,attempt:0}),{retry:true,delayMs:250});assert.equal(r({method:'GET',status:503,attempt:1}).delayMs,500);});
+test('budget stops further retries',()=>assert.deepEqual(r({method:'GET',status:503,attempt:2}),{retry:false,delayMs:0}));
+test('writes are not repeated by read policy',()=>assert.equal(r({method:'POST',status:503,attempt:0}).retry,false));
+test('nontransient response stops',()=>assert.equal(r({method:'GET',status:400,attempt:0}).retry,false));
+test('server hint and cap apply',()=>{assert.equal(r({method:'GET',status:429,attempt:0,retryAfterMs:2000}).delayMs,2000);assert.equal(r({method:'GET',status:429,attempt:0,retryAfterMs:90000}).delayMs,30000);});
+test('HEAD transport failure is eligible',()=>assert.equal(r({method:'HEAD',status:0,attempt:0}).retry,true));

@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const subject = await import(process.argv.includes('--reference') ? '../../_answers/a.mjs' : './exercise.mjs');
+const {mergeDraft:m}=subject;const b=Object.freeze({name:'Ada',email:'a@x',note:'Monday'});
+test('server-only edits are accepted',()=>assert.equal(m(b,b,{...b,name:'Ada L'}).values.name,'Ada L'));
+test('local-only edits survive refetch',()=>assert.equal(m(b,{...b,note:'Tuesday'},b).values.note,'Tuesday'));
+test('different concurrent values conflict',()=>assert.deepEqual(m(b,{...b,note:'Tuesday'},{...b,note:'Email'}).conflicts,['note']));
+test('same concurrent value does not conflict',()=>assert.deepEqual(m(b,{...b,email:'new'},{...b,email:'new'}).conflicts,[]));
+test('field order is deterministic',()=>assert.deepEqual(m(b,{name:'L',email:'L',note:'L'},{name:'R',email:'R',note:'R'}).conflicts,['name','email','note']));
+test('new objects preserve frozen inputs',()=>{const r=m(b,Object.freeze({...b,note:'T'}),b);assert.notEqual(r.values,b);assert.equal(b.note,'Monday');});

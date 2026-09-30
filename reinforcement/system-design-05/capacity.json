@@ -1,0 +1,38 @@
+{
+  "project": "Perch",
+  "assumption_status": "hypothetical teaching load, not measured",
+  "calculations": [
+    {
+      "label": "Recruiter/public read exercise",
+      "kind": "readRps",
+      "args": {
+        "active": 900,
+        "readsPerMinute": 4
+      },
+      "expected": 60,
+      "unit": "requests/s"
+    },
+    {
+      "label": "Origin reads if 80 percent of eligible public reads hit cache",
+      "kind": "originRps",
+      "args": {
+        "readsPerSecond": 60,
+        "hitRate": 0.8
+      },
+      "expected": 12,
+      "unit": "requests/s"
+    },
+    {
+      "label": "Drain 1800 receipt intents while new work continues",
+      "kind": "queueDrain",
+      "args": {
+        "backlog": 1800,
+        "arrivalsPerSecond": 5,
+        "workers": 4,
+        "secondsPerJob": 0.5
+      },
+      "expected": 600,
+      "unit": "seconds"
+    }
+  ]
+}
