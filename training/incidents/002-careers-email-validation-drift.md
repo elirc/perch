@@ -1,5 +1,7 @@
 # Incident 002 — real candidates can't submit the careers application form
 
+> **Availability:** the incident branch named below is not present in this repository (only `main` exists locally and on the remote), and `apps/web/src/careers-validation.ts` and its test are not on `main`. See the availability note at the end of `training/README.md` for how to work this incident without the branch.
+
 **Branch**: `training/incidents/002-careers-email-validation-drift` (based on `main` @ `1cfb059`)
 **Component**: `apps/web` (public careers page) / `apps/api` + `packages/shared` (contrast only —
 not touched by this incident)

@@ -1,17 +1,17 @@
 # Perch — B02 apprenticeship materials (DRILL tier)
 
-Perch already ships strong self-contained teaching material: `FLAW-LEDGER.local.md` (5 planted
-flaws with plant/harvest sprint evidence), `docs/incidents/` (a simulated concurrency incident +
-`EXERCISE.md`), `docs/accessibility/sprint-14-audit.md`, 16 ADRs, and 14 `docs/concepts/*.md`
-pages. This batch does not repeat any of that — it adds a **frontend-biased blind review** and
+Perch already ships strong self-contained teaching material: the revealed flaw ledger
+(`docs/sprints/flaw-ledger.md`, 5 planted flaws with plant/harvest sprint evidence), `docs/incidents/`
+(a simulated concurrency incident + `EXERCISE.md`), `docs/accessibility/sprint-14-audit.md`, 16 ADRs
+(`ADR-0000` to `ADR-0015`), and 15 `docs/concepts/*.md` pages (14 topics plus `final-concept-map.md`). This batch does not repeat any of that — it adds a **frontend-biased blind review** and
 **two new incidents** the learner hasn't seen, since frontend (React rendering/perf, a11y,
 client/server validation drift) is a thinner skill than the backend correctness/security work the
 existing ledger already drills hard.
 
 ## ⚠️ Spoilers — don't open before doing the exercises below
 
-- `FLAW-LEDGER.local.md` (root) — answer key for the existing 5 planted flaws.
-- `docs/sprints/flaw-ledger.md` — same ledger, mirrored into the sprint docs.
+- `docs/sprints/flaw-ledger.md` — answer key for the existing 5 planted flaws. (A root
+  `FLAW-LEDGER.local.md` copy is referenced by older notes but is not tracked in this repository.)
 - `docs/incidents/2026-07-simulated-stage-history-incident.md` + `docs/incidents/EXERCISE.md` —
   a separate, already-built incident exercise (concurrency, stage-history). Fine to do, just not
   as prep for this batch's review — it will hand you the "stage transition" concurrency answer
@@ -73,3 +73,15 @@ untouched except for this `training/` directory.
 
 
 The [extended current-source course](extended-course/README.md) is complete: 34 main chapters, separate reviews, independent capstones, an evidence workbook, and bounded educational runners. See its route for executed-check scope and proposed implementation boundaries.
+
+## Availability note (checked against this clone)
+
+The two incident exercises depend on branches that are **not in this repository**: `git branch -a`
+on a fresh clone shows only `main`, and the remote advertises only `refs/heads/main`. The files the
+incidents ask you to read — `apps/web/src/debounce.ts`, `apps/web/src/debounce.test.ts`,
+`apps/web/src/careers-validation.ts`, `apps/web/src/careers-validation.test.ts` — do not exist on
+`main` either. Until the branches are pushed, do the incidents as **design reviews**: read the
+symptom and the answer file's code excerpts, write your diagnosis from those, and treat
+`apps/web/src/CandidateSearch.tsx` and `apps/web/src/CareersPage.tsx` on `main` as the
+pre-incident baseline. The blind review (`review/EXERCISE.md`) and the interview kit work
+unchanged on `main`.

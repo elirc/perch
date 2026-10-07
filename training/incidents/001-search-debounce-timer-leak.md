@@ -1,5 +1,7 @@
 # Incident 001 — candidate search hammering the API after the debounce deploy
 
+> **Availability:** the incident branch named below is not present in this repository (only `main` exists locally and on the remote), and `apps/web/src/debounce.ts` and `apps/web/src/debounce.test.ts` are not on `main`. See the availability note at the end of `training/README.md` for how to work this incident without the branch.
+
 **Branch**: `training/incidents/001-search-debounce-timer-leak` (based on `main` @ `1cfb059`)
 **Component**: `apps/web` (candidate search)
 
